@@ -1,13 +1,27 @@
-[![bounty](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
-[![rank](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/Hassanxj/undervisited-radar/rank.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
-[![reward](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/Hassanxj/undervisited-radar/reward.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
+# Undervisited Radar — rebuild
 
-# Undervisited Radar
+One Node 22 `main.ts`, stdlib only. Reads `/input/<id>.in`, writes
+`{"ranked": [...]}` (at most 10 eligible game ids) to `/output/<id>.out`.
 
-Entry for the [make.fun Undervisited Radar bounty](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4).
+Approach:
 
-A single-file Node program (`main.ts`, plain JavaScript, stdlib only) that ranks the Roblox games most likely to break out past 100,000 visits in the following month, from a snapshot of games under 25,000 total visits.
+1. **Week gate.** Sum every game's mean daily visits over the second half
+   of the 14-day window and divide by the same sum over the first half.
+   Below 1.07 the week is a no-breakout week: answer `[]`.
+2. **30-day projection.** Fit the log-slope over each game's trailing
+   non-zero daily-visits tail (growth capped at 1.30x/day), grow the last
+   day's level at that rate for 10 days, then hold flat for 20. A game
+   whose projected total reaches 100,000 is a candidate.
+3. **Rejects.** Already peaked (last day under 60% of the 14-day max),
+   one-day spikes (top recent day over 2x the next), no longer rising
+   (last-3 mean under 70% of last-7 mean).
+4. **Ranking.** Projection x staying power (favorites share, session
+   length) x reliability (fraction of the window observed).
+5. **Picks.** Candidates with projection >= 100,000, likeliest first,
+   max 10.
 
-It ranks by the ramp, not the spike: sustained multi-day growth (log-linear slope and fit quality of daily visits over 14 days), recent-3-day vs prior-11-day mean, favorites-per-visit and session length, with a penalty for one-day jumps that fade. It returns a short list (3–9 high-confidence picks) and an empty list on quiet weeks when no game clears a strong breakout threshold.
-
-Practice set (12 snapshots + ex1, kit checker): 9.2193 / 13 — 8.2193 / 12 on practice alone. Naive baselines on the same practice set: empty list 3.000, top-10 by last-day visits 0.767, top-10 by total visits 0.553. Runtime 373–767 ms per test (cap 2 s); two runs byte-identical.
+Practice score: 8.9552 / 13 (7.9552 / 12 practice-only, ex1 1.0000),
+11 of 13 cases passed at the 0.4 bar (p02 and p04 fail). Baselines on
+the same set: empty list 4.000 total (3.000 practice-only), top-10
+last-day visits 0.767, top-10 total visits 0.553. Runtime ~140 ms/test
+(cap 2 s); two runs byte-identical.
